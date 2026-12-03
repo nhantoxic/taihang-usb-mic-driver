@@ -1,55 +1,65 @@
-# Taihang USB Mic Driver (WinUSB + Auto-Boot Service)
+# Taihang USB Mic Driver (Windows & macOS)
 
-Bộ cài đặt độc lập trên **Windows 10 / 11 (64-bit)** cho module micro USB **AISpeech Taihang** (`03FE:0301` DFU → `5448:1528` SmartIC Audio Device).
+Bộ công cụ & dịch vụ chạy ngầm cho module micro USB **AISpeech Taihang** (`03FE:0301` DFU → `5448:1528` SmartIC Audio Device), **cắm là tự nạp firmware lên RAM và bật `workMode=1`** để thu tiếng to, rõ.
+
+- Đã đóng gói sẵn firmware `TH13_WAKEUP_ZHUIMI_SWEEP_CHINESE_V2.0.07_202401232151.fw` (`1.55 MB`).
+- Hỗ trợ cả **Windows 10/11 (64-bit)** và **macOS (Apple Silicon M1–M4 & Intel)**.
+
+---
+
+## Phần A — Windows 10 / 11 (64-bit)
 
 - **Không cần cài Python**, không cần `libusb-1.0.dll`, không cần bật Test Signing.
-- Đã nhúng sẵn firmware `TH13_WAKEUP_ZHUIMI_SWEEP_CHINESE_V2.0.07_202401232151.fw` (`1.55 MB`) bên trong `TaihangMicService.exe`.
-- Khi cắm module mic qua USB, Windows Service chạy ngầm sẽ tự động:
-  1. Bắt thiết bị DFU `VID_03FE&PID_0301` và nạp firmware lên RAM (~5.5 giây).
-  2. Chờ `SmartIC Audio Device` (`VID_5448&PID_1528`) lên và đặt **`workMode=1`** (mức thu lớn, rõ trên Windows thay vì `mode=0` mặc định bị nhỏ).
-  3. Nâng âm lượng Windows CoreAudio lên **`+20.0 dB`** (~93%) nếu đang dưới `10.0 dB` (như mức mặc định `+7.62 dB`) và bỏ mute.
+- `TaihangMicService.exe` chạy ngầm dạng **Windows Service**, tự bắt sự kiện `03FE:0301`, nạp DFU (~5.5s), đặt `workMode=1` và nâng Windows CoreAudio lên **`+20.0 dB`** (~93%) nếu đang `< 10 dB`.
 
----
+### Cách cài đặt trên Windows
+1. Tải **`TaihangUsbMicDriver-v1.0.0-win64.zip`** ở mục **[Releases](../../releases)** rồi **giải nén toàn bộ** ra thư mục (không chạy bên trong file `.zip`).
+2. Bấm đúp **`install.bat`** → chọn **Yes** ở cửa sổ **UAC (Administrator)**.
+3. Cắm USB mic vào máy và đợi **~6–7 giây** → Windows sẽ hiện **`Microphone Array (SmartIC Audio Device)`**.
 
-## 1. Cách cài đặt cho người nhận (chạy 1 lần duy nhất)
-
-1. Vào mục **[Releases](../../releases/latest)** tải file **`TaihangUsbMicDriver-v1.0.0-win64.zip`** *(khuyên dùng — đã có sẵn file chạy & driver đầy đủ)* hoặc clone repo.
-2. **Giải nén toàn bộ** thư mục ZIP ra máy (không chạy trực tiếp từ bên trong file `.zip`).
-3. Bấm đúp chuột vào **`install.bat`** → chọn **Yes** khi cửa sổ **UAC (Administrator)** hiện lên.
-4. Cắm module USB mic vào máy tính và đợi **~6–7 giây** → Windows sẽ tự nhận **`Microphone Array (SmartIC Audio Device)`** sẵn sàng thu âm.
-
-> **Lưu ý về cấu tạo kênh:** Bo mạch dùng firmware 8 kênh (`16 kHz, 16-bit`), nhưng trên giao diện âm thanh chuẩn Windows hiển thị 2 kênh (`CH0 = CH1`).
-
----
-
-## 2. Kiểm tra trạng thái & tinh chỉnh nhanh (CLI)
-
-Mở Command Prompt hoặc PowerShell và chạy:
-
+### Kiểm tra nhanh & gỡ cài đặt (Windows)
 ```bat
 "C:\Program Files\TaihangUsbMic\TaihangMicService.exe" --status
 ```
-
-Các tùy chọn khác:
-- `--boot` — Nạp lại firmware thủ công và áp `workMode=1`
-- `--set-mode <0|1|2>` — Đổi chế độ `workMode` của chip
-- `--set-vol <dB>` — Đặt mức khuếch đại CoreAudio theo dB (ví dụ `20.0`)
-- `--watch` — Chạy theo dõi trực tiếp trong cửa sổ console (`Ctrl+C` để dừng)
+- `--boot`, `--set-mode <0|1|2>`, `--set-vol <dB>`, `--watch`
+- Log service: `%ProgramData%\TaihangUsbMic\service.log`
+- Gỡ bỏ: bấm đúp **`uninstall.bat`** (Yes UAC).
 
 ---
 
-## 3. Nhật ký hoạt động & Gỡ cài đặt
+## Phần B — macOS (Apple Silicon & Intel, macOS 12+)
 
-- **File log của Windows Service:** `%ProgramData%\TaihangUsbMic\service.log`
-- **Gỡ cài đặt:** Bấm đúp chuột vào **`uninstall.bat`** và chọn **Yes** ở cửa sổ UAC (dừng và xóa service `TaihangUsbMicService` cùng thư mục cài đặt).
+- Sử dụng **AppleUSBAudio** có sẵn của macOS cho phần âm thanh (`MI_00`) + `libusb` (`MI_02`) cho DFU và `vdcmd` (**không gọi `set_configuration()`** khi chạy runtime để không làm gián đoạn audio).
+- Cài đặt dạng **LaunchAgent** người dùng (không cần `sudo`), tự tạo Python `venv` riêng nên không đụng lỗi PEP 668 của Homebrew Python.
+
+### Cách cài đặt trên macOS
+1. Tải **`TaihangUsbMicDriver-v1.1.0-macos.zip`** ở mục **[Releases](../../releases)** và giải nén (hoặc dùng thư mục `macos/` trong repo).
+2. Mở Terminal trong thư mục vừa giải nén và chạy **1 lệnh duy nhất**:
+   ```bash
+   bash install_macos.sh
+   ```
+   *(Script tự kiểm tra `libusb`, tự cài `brew install libusb` nếu cần, tạo venv cài `pyusb` và nạp LaunchAgent `com.taihang.usbmic`.)*
+3. Cắm USB mic và đợi **~6–7 giây**, sau đó vào **System Settings → Sound → Input**, chọn **`SmartIC Audio Device`** và chỉnh thanh Input volume khoảng **85–95%**.
+
+### Chạy thử 1 lần / Kiểm tra / Gỡ bỏ (macOS)
+- Chạy thử 1 lần không cần cài LaunchAgent:
+  ```bash
+  bash run_once.command
+  ```
+- Kiểm tra trạng thái:
+  ```bash
+  "$HOME/Library/Application Support/TaihangUsbMic/taihang-mic" --status
+  ```
+- Xem log chạy ngầm: `tail -f ~/Library/Logs/TaihangUsbMic.log`
+- Gỡ cài đặt: `bash uninstall_macos.sh`
 
 ---
 
-## 4. Cấu trúc thư mục
+> **Lưu ý về số kênh:** Bo mạch dùng firmware 8 kênh (`16 kHz, 16-bit`), nhưng trên giao diện âm thanh mặc định của Windows/macOS hiển thị 2 kênh (`CH0 = CH1`).
 
-- `TaihangMicService.exe` — Chương trình chính + firmware nhúng + Windows Service (`x64`)
-- `install.bat` / `uninstall.bat` — Bộ cài / gỡ cài đặt 1-click (UAC)
-- `drivers\dfu_03fe_0301\` — Gói WinUSB driver (`VID_03FE&PID_0301`) kèm `amd64\` coinstaller DLL
-- `drivers\ctrl_5448_1528_mi02\` — Gói WinUSB driver (`VID_5448&PID_1528&MI_02`) kèm `amd64\` coinstaller DLL
-- `certs\` — 2 chứng chỉ công khai (`.cer`) để cài WinUSB trên máy Windows sạch
-- `src\TaihangMicService.cs` & `build.bat` — Mã nguồn C# và script tự biên dịch bằng `csc.exe` (`.NET Framework 4.x`)
+---
+
+## Cấu trúc thư mục
+
+- **Windows:** `TaihangMicService.exe`, `install.bat`, `uninstall.bat`, `drivers\`, `certs\`, `src\TaihangMicService.cs`, `build.bat`
+- **macOS:** `macos\taihang_mic.py`, `macos\firmware.fw`, `macos\install_macos.sh`, `macos\uninstall_macos.sh`, `macos\run_once.command`, `macos\README_MACOS.txt`
